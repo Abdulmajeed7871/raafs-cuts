@@ -1,0 +1,17 @@
+dist/
+out/
+.next/
+node_modules/
+.wrangler/
+.local/
+.env
+.env.*
+*.tar.gz
+
+# Local reference photos and artwork superseded by the current hero.
+/public/beard.jpg
+/public/fade.jpg
+/public/haircut.jpg
+/public/raf-barbershop.jpg
+/public/raf-illustration.png
+/public/raf-portrait.jpg
