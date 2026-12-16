@@ -14,6 +14,7 @@ async function collect(directory = '') {
     }
     const extension = entry.name.split('.').pop();
     if (!Object.hasOwn(type, extension)) continue;
+    if (/^\/(?:beard|fade|haircut|raf-barbershop|raf-portrait)\.jpg$|^\/raf-illustration\.png$/.test(path)) continue;
     const binary = ['jpg', 'png', 'woff2', 'woff'].includes(extension);
     const data = await readFile('out' + path, binary ? 'base64' : 'utf8');
     const asset = { type: type[extension], binary, data };
@@ -28,9 +29,10 @@ async function collect(directory = '') {
 await collect();
 await mkdir('dist/server', { recursive: true });
 const worker = await readFile('worker.js', 'utf8');
+const business = await readFile('lib/business.js', 'utf8');
 await writeFile('dist/server/index.js', worker.replace(
   "import assets from './assets.generated.js';",
   () => 'const assets = ' + JSON.stringify(assets) + ';',
-));
+).replace("import { services, hours } from './lib/business.js';", () => business.replace(/^export /gm, '')));
 await mkdir('dist/.openai', { recursive: true });
 await copyFile('.openai/hosting.json', 'dist/.openai/hosting.json');

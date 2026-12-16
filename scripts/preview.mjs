@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import worker from '../dist/server/index.js';
@@ -8,8 +8,22 @@ const port = Number(process.env.RAF_PREVIEW_PORT || 4173);
 const origin = 'http://127.0.0.1:' + port;
 mkdirSync('.local', { recursive: true });
 const sqlite = new DatabaseSync('.local/preview.sqlite');
-if (!sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name = 'bookings'").get()) {
-  sqlite.exec(readFileSync('drizzle/0000_bookings.sql', 'utf8'));
+sqlite.exec('CREATE TABLE IF NOT EXISTS preview_migrations (name TEXT PRIMARY KEY)');
+const applied = sqlite.prepare('SELECT 1 FROM preview_migrations WHERE name = ?');
+const record = sqlite.prepare('INSERT INTO preview_migrations (name) VALUES (?)');
+for (const name of readdirSync('drizzle').filter(name => name.endsWith('.sql')).sort()) {
+  if (applied.get(name)) continue;
+  const legacyDatabase = name === '0000_bookings.sql' &&
+    sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name = 'bookings'").get();
+  sqlite.exec('BEGIN IMMEDIATE');
+  try {
+    if (!legacyDatabase) sqlite.exec(readFileSync('drizzle/' + name, 'utf8'));
+    record.run(name);
+    sqlite.exec('COMMIT');
+  } catch (error) {
+    sqlite.exec('ROLLBACK');
+    throw error;
+  }
 }
 const env = {
   OWNER_EMAIL: 'raf@preview.invalid',
@@ -24,6 +38,7 @@ const env = {
             run: async () => statement.run(...params),
           };
         },
+        run: async () => statement.run(),
       };
     },
   },
@@ -35,6 +50,7 @@ createServer(async (incoming, outgoing) => {
     const headers = new Headers(incoming.headers);
     headers.delete('oai-authenticated-user-id');
     headers.delete('oai-authenticated-user-email');
+    headers.set('CF-Connecting-IP', incoming.socket.remoteAddress || 'preview');
     if (url.pathname === '/signin-with-chatgpt') {
       outgoing.writeHead(302, { Location: '/owner', 'Set-Cookie': 'preview_owner=1; Path=/; HttpOnly; SameSite=Strict' }).end();
       return;

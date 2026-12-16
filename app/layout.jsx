@@ -1,7 +1,7 @@
 import '../public/style.css';
 
 const title = 'Mobile Barber in Edmonton | At-Home Haircuts | Raaf’s Cuts';
-const description = 'Haircuts and beard trims at your home or seniors’ residence in Edmonton. Book a visit with Raaf’s Cuts or call 780-901-9095.';
+const description = 'Haircuts and beard trims at your home or seniors’ residence in Edmonton. Request a quote from Raaf’s Cuts or call 780-901-9095.';
 
 export const metadata = {
   title,
